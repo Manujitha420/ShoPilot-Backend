@@ -6,6 +6,7 @@ import cartRoutes from './routes/cart.routes';
 import wishlistRoutes from './routes/wishlist.routes';
 import orderRoutes from './routes/order.routes';
 import aiRoutes from './routes/ai.routes';
+import { AppError } from './utils/AppError';
 
 dotenv.config();
 
@@ -42,11 +43,15 @@ app.use('/orders', orderRoutes);
 app.use('/ai', aiRoutes);
 
 // Global Error Handler
-app.use((err: any, req: Request, res: Response, next: NextFunction) => {
-  console.error('[Backend Error Handler]:', err);
-  const status = err.statusCode || 500;
-  const message = err.message || 'Internal Server Error';
-  res.status(status).json({ success: false, message });
+// Catches any error passed via next(err) or thrown in async routes.
+// AppError = expected business errors (404, 400, 401) → clean message to client.
+// Anything else = unexpected crash → log it, send generic 500.
+app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
+  if (err instanceof AppError) {
+    return res.status(err.statusCode).json({ success: false, message: err.message });
+  }
+  console.error('[Unhandled Error]:', err);
+  return res.status(500).json({ success: false, message: 'Internal Server Error' });
 });
 
 app.listen(PORT, () => {

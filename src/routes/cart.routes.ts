@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { getCart, addItem, updateItem, removeItem, clearCart, addItemSchema, updateItemSchema } from '../controllers/cart.controller';
+import { getCart, addItem, updateItem, removeItem, clearCart } from '../controllers/cart.controller';
+import { addItemSchema, updateItemSchema } from '../validators/cart.validator';
 import { authenticateToken } from '../middleware/auth.middleware';
 import { validateBody } from '../middleware/validate.middleware';
 

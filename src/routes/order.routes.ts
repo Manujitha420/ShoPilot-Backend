@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { createOrder, getOrders, getOrderById, createOrderSchema } from '../controllers/order.controller';
+import { createOrder, getOrders, getOrderById } from '../controllers/order.controller';
+import { createOrderSchema } from '../validators/order.validator';
 import { authenticateToken } from '../middleware/auth.middleware';
 import { validateBody } from '../middleware/validate.middleware';
 
