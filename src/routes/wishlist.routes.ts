@@ -1,5 +1,6 @@
 import { Router } from 'express';
-import { getWishlist, addWishlistItem, removeWishlistItem, addWishlistSchema } from '../controllers/wishlist.controller';
+import { getWishlist, addWishlistItem, removeWishlistItem } from '../controllers/wishlist.controller';
+import { addWishlistSchema } from '../validators/wishlist.validator';
 import { authenticateToken } from '../middleware/auth.middleware';
 import { validateBody } from '../middleware/validate.middleware';
 
