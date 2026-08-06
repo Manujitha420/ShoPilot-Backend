@@ -76,3 +76,25 @@ model OrderItem {
   quantity  Int
   thumbnail String?
 }
+
+model Category {
+  slug      String    @id
+  name      String
+  products  Product[]
+}
+
+model Product {
+  id           Int      @id
+  title        String
+  description  String?
+  price        Float
+  stock        Int      @default(0)
+  rating       Float    @default(0)
+  thumbnail    String?
+  images       String?
+  brand        String?
+  categorySlug String
+  category     Category @relation(fields: [categorySlug], references: [slug])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+}
