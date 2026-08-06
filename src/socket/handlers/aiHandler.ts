@@ -32,16 +32,72 @@ export const registerAiHandlers = (io: Server, socket: Socket) => {
       
       const stream = await openai.chat.completions.create({
         model: 'meta/llama-3.3-70b-instruct',
-        messages: [{ role: 'user', content: prompt }],
+        messages: [
+          {
+            role: 'system',
+            content: 'You are ShoPilot AI. You can help users find products and navigate the store. If a user asks to see a specific category (e.g. laptops, phones) or page (e.g. cart), use the navigate_user tool to take them there.'
+          },
+          { role: 'user', content: prompt }
+        ],
         temperature: 0.2,
         max_tokens: 2048,
         stream: true,
+        tools: [
+          {
+            type: 'function',
+            function: {
+              name: 'navigate_user',
+              description: 'Navigate the user to a specific page or product category in the store.',
+              parameters: {
+                type: 'object',
+                properties: {
+                  url: {
+                    type: 'string',
+                    description: 'The URL path to navigate to, e.g., /products/laptops, /cart, /checkout'
+                  }
+                },
+                required: ['url']
+              }
+            }
+          }
+        ]
       });
 
+      let functionArguments = '';
+      let functionName = '';
+
       for await (const chunk of stream) {
-        const text = chunk.choices[0]?.delta?.content || '';
-        if (text) {
-          socket.emit('ai:chunk', { text });
+        const delta = chunk.choices[0]?.delta;
+        
+        // Handle regular text streaming
+        if (delta?.content) {
+          socket.emit('ai:chunk', { text: delta.content });
+        }
+
+        // Handle tool calls streaming
+        if (delta?.tool_calls && delta.tool_calls.length > 0) {
+          const toolCall = delta.tool_calls[0];
+          if (toolCall.function?.name) {
+            functionName = toolCall.function.name;
+          }
+          if (toolCall.function?.arguments) {
+            functionArguments += toolCall.function.arguments;
+          }
+        }
+      }
+
+      // Check if a tool was called after the stream is done
+      if (functionName === 'navigate_user' && functionArguments) {
+        try {
+          const args = JSON.parse(functionArguments);
+          if (args.url) {
+            socket.emit('ai:action', { 
+              type: 'NAVIGATE', 
+              payload: { url: args.url } 
+            });
+          }
+        } catch (e) {
+          console.error('[Socket AI Error]: Failed to parse function arguments', e);
         }
       }
 
