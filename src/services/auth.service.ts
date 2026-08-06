@@ -18,7 +18,7 @@ export const register = async (dto: {
 }) => {
   // Business rule: email must be unique
   const existing = await authRepo.findUserByEmail(dto.email);
-  if (existing) throw new AppError(400, 'User with this email already exists.');
+  if (existing) throw new AppError(409, 'User with this email already exists.');
 
   const hashedPassword = await bcrypt.hash(dto.password, 10);
   const user = await authRepo.createUser({

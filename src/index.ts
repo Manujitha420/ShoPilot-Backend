@@ -6,6 +6,7 @@ import cartRoutes from './routes/cart.routes';
 import wishlistRoutes from './routes/wishlist.routes';
 import orderRoutes from './routes/order.routes';
 import aiRoutes from './routes/ai.routes';
+import productRoutes from './routes/product.routes';
 import { AppError } from './utils/AppError';
 
 dotenv.config();
@@ -41,6 +42,7 @@ app.use('/cart', cartRoutes);
 app.use('/wishlist', wishlistRoutes);
 app.use('/orders', orderRoutes);
 app.use('/ai', aiRoutes);
+app.use('/products', productRoutes);
 
 // Global Error Handler
 // Catches any error passed via next(err) or thrown in async routes.
