@@ -10,6 +10,7 @@
 import { AppError } from '../utils/AppError';
 import * as orderRepo from '../repositories/order.repository';
 import * as cartRepo from '../repositories/cart.repository';
+import { dispatchOrderPostProcessing } from '../queues/order.queue';
 
 interface OrderItemDto {
   productId: number;
@@ -21,7 +22,7 @@ interface OrderItemDto {
 
 /**
  * Create a new order.
- * Calculates pricing, saves to DB, and clears the user's cart.
+ * Calculates pricing, saves to DB, clears the user's cart, and dispatches background queue tasks.
  */
 export const createOrder = async (
   userId: string,
@@ -55,8 +56,19 @@ export const createOrder = async (
   // Business rule: clear the cart after successful checkout
   await cartRepo.clearCartByUser(userId);
 
+  // Business rule: offload post-checkout tasks (emails, analytics, notifications) to BullMQ background queue
+  await dispatchOrderPostProcessing({
+    orderId: order.id,
+    userId,
+    totalAmount,
+    shippingAddress: dto.shippingAddress,
+    itemCount: dto.items.reduce((acc, item) => acc + item.quantity, 0),
+    createdAt: order.createdAt.toISOString(),
+  });
+
   return order;
 };
+
 
 /**
  * Get paginated orders for a user.

@@ -5,12 +5,21 @@ import authRoutes from './routes/auth.routes';
 import cartRoutes from './routes/cart.routes';
 import wishlistRoutes from './routes/wishlist.routes';
 import orderRoutes from './routes/order.routes';
-import aiRoutes from './routes/ai.routes';
 import { AppError } from './utils/AppError';
+import http from 'http';
+import { initSocket } from './socket';
+import { initOrderWorker, closeOrderWorker } from './workers/order.worker';
+import { redisClient } from './lib/redis';
 
 dotenv.config();
 
 const app = express();
+const httpServer = http.createServer(app);
+initSocket(httpServer);
+
+// Initialize BullMQ Queue Worker Process
+initOrderWorker();
+
 const PORT = process.env.PORT || 5000;
 
 // Express Middleware
@@ -40,7 +49,6 @@ app.use('/auth', authRoutes);
 app.use('/cart', cartRoutes);
 app.use('/wishlist', wishlistRoutes);
 app.use('/orders', orderRoutes);
-app.use('/ai', aiRoutes);
 
 // Global Error Handler
 // Catches any error passed via next(err) or thrown in async routes.
@@ -54,8 +62,21 @@ app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
   return res.status(500).json({ success: false, message: 'Internal Server Error' });
 });
 
-app.listen(PORT, () => {
+const server = httpServer.listen(PORT, () => {
   console.log(`=======================================================`);
   console.log(`🚀 ShoPilot Backend Service running on http://localhost:${PORT}`);
   console.log(`=======================================================`);
 });
+
+// Graceful Shutdown
+const shutdown = async () => {
+  console.log('\n[System Shutdown] Closing HTTP server, background workers, and Redis connections...');
+  server.close();
+  await closeOrderWorker();
+  await redisClient.quit();
+  process.exit(0);
+};
+
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);
+
