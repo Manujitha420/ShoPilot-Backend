@@ -1,7 +1,10 @@
 import { Server, Socket } from 'socket.io';
 import { Server as HttpServer } from 'http';
 import jwt from 'jsonwebtoken';
+import { createAdapter } from '@socket.io/redis-adapter';
+import Redis from 'ioredis';
 import { registerAiHandlers } from './handlers/aiHandler';
+import { redisOptions } from '../lib/redis';
 
 export const initSocket = (httpServer: HttpServer) => {
   const io = new Server(httpServer, {
@@ -11,6 +14,25 @@ export const initSocket = (httpServer: HttpServer) => {
       credentials: true,
     },
   });
+
+  // Attach Redis Pub/Sub adapter for multi-instance WebSocket scaling
+  try {
+    const redisUrl = process.env.REDIS_URL || 'redis://127.0.0.1:6379';
+    const pubClient = new Redis(redisUrl, redisOptions);
+    const subClient = pubClient.duplicate();
+
+    pubClient.on('connect', () => {
+      io.adapter(createAdapter(pubClient, subClient));
+      console.log('[Socket Pub/Sub] Connected Socket.io to Redis Adapter.');
+    });
+
+    pubClient.on('error', (err) => {
+      console.warn('[Socket Pub/Sub Warning]: Could not attach Redis Adapter. Operating on local memory adapter.', err.message);
+    });
+  } catch (err) {
+    console.warn('[Socket Pub/Sub Warning]: Failed to initialize Redis Adapter.', err);
+  }
+
 
   // JWT Authentication Middleware
   io.use((socket: Socket, next) => {
