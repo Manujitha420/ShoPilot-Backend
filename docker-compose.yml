@@ -14,7 +14,7 @@ services:
       retries: 5
     restart: always
 
-  # API Gateway Service (Central Entry Point Port 5000)
+  # API Gateway Service (Port 5000)
   api-gateway:
     build:
       context: ./services/gateway
@@ -25,23 +25,40 @@ services:
     environment:
       - PORT=5000
       - CORS_ORIGIN=http://localhost:3000
-      - AUTH_SERVICE_URL=http://shopilot-backend:5001
+      - AUTH_SERVICE_URL=http://auth-service:5001
       - CART_SERVICE_URL=http://shopilot-backend:5001
       - WISHLIST_SERVICE_URL=http://shopilot-backend:5001
       - ORDER_SERVICE_URL=http://shopilot-backend:5001
       - AI_SOCKET_SERVICE_URL=http://shopilot-backend:5001
     depends_on:
+      - auth-service
       - shopilot-backend
     restart: always
 
-  # ShoPilot Monolithic Core Service (Base before Microservice Extraction)
+  # Standalone Auth Microservice (Port 5001)
+  auth-service:
+    build:
+      context: ./services/auth-service
+      dockerfile: Dockerfile
+    container_name: shopilot-auth-service
+    ports:
+      - "5001:5001"
+    environment:
+      - PORT=5001
+      - CORS_ORIGIN=http://localhost:3000
+      - DATABASE_URL=file:./auth.db
+      - JWT_ACCESS_SECRET=shopilot_super_secret_access_token_key_2026
+      - JWT_REFRESH_SECRET=shopilot_super_secret_refresh_token_key_2026
+    restart: always
+
+  # Base ShoPilot Core Service (Fallback for Cart, Order, Sockets before extraction)
   shopilot-backend:
     build:
       context: .
       dockerfile: Dockerfile
     container_name: shopilot-backend
     ports:
-      - "5001:5001"
+      - "5002:5001"
     environment:
       - PORT=5001
       - CORS_ORIGIN=http://localhost:3000
