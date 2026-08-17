@@ -28,11 +28,12 @@ services:
       - AUTH_SERVICE_URL=http://auth-service:5001
       - CART_SERVICE_URL=http://cart-service:5003
       - WISHLIST_SERVICE_URL=http://cart-service:5003
-      - ORDER_SERVICE_URL=http://shopilot-backend:5001
+      - ORDER_SERVICE_URL=http://order-service:5004
       - AI_SOCKET_SERVICE_URL=http://shopilot-backend:5001
     depends_on:
       - auth-service
       - cart-service
+      - order-service
       - shopilot-backend
     restart: always
 
@@ -67,7 +68,28 @@ services:
       - JWT_ACCESS_SECRET=shopilot_super_secret_access_token_key_2026
     restart: always
 
-  # Base ShoPilot Core Service (Fallback for Order and Sockets before extraction)
+  # Standalone Order & Worker Microservice (Port 5004)
+  order-service:
+    build:
+      context: ./services/order-service
+      dockerfile: Dockerfile
+    container_name: shopilot-order-service
+    ports:
+      - "5004:5004"
+    environment:
+      - PORT=5004
+      - CORS_ORIGIN=http://localhost:3000
+      - DATABASE_URL=file:./order.db
+      - JWT_ACCESS_SECRET=shopilot_super_secret_access_token_key_2026
+      - REDIS_URL=redis://redis:6379
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      redis:
+        condition: service_healthy
+    restart: always
+
+  # Base ShoPilot Core Service (Fallback for Sockets before final extraction)
   shopilot-backend:
     build:
       context: .

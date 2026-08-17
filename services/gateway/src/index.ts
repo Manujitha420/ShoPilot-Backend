@@ -18,7 +18,7 @@ app.use(cors({
 const AUTH_SERVICE_URL = process.env.AUTH_SERVICE_URL || 'http://localhost:5001';
 const CART_SERVICE_URL = process.env.CART_SERVICE_URL || 'http://localhost:5003';
 const WISHLIST_SERVICE_URL = process.env.WISHLIST_SERVICE_URL || 'http://localhost:5003';
-const ORDER_SERVICE_URL = process.env.ORDER_SERVICE_URL || 'http://localhost:5001';
+const ORDER_SERVICE_URL = process.env.ORDER_SERVICE_URL || 'http://localhost:5004';
 const AI_SOCKET_SERVICE_URL = process.env.AI_SOCKET_SERVICE_URL || 'http://localhost:5001';
 
 // Gateway Root & Health Check
@@ -69,7 +69,7 @@ app.use(
   })
 );
 
-// Proxy Route 4: Order Microservice
+// Proxy Route 4: Order Microservice (Port 5004)
 app.use(
   '/orders',
   createProxyMiddleware({
