@@ -14,6 +14,26 @@ services:
       retries: 5
     restart: always
 
+  # API Gateway Service (Central Entry Point Port 5000)
+  api-gateway:
+    build:
+      context: ./services/gateway
+      dockerfile: Dockerfile
+    container_name: shopilot-api-gateway
+    ports:
+      - "5000:5000"
+    environment:
+      - PORT=5000
+      - CORS_ORIGIN=http://localhost:3000
+      - AUTH_SERVICE_URL=http://shopilot-backend:5001
+      - CART_SERVICE_URL=http://shopilot-backend:5001
+      - WISHLIST_SERVICE_URL=http://shopilot-backend:5001
+      - ORDER_SERVICE_URL=http://shopilot-backend:5001
+      - AI_SOCKET_SERVICE_URL=http://shopilot-backend:5001
+    depends_on:
+      - shopilot-backend
+    restart: always
+
   # ShoPilot Monolithic Core Service (Base before Microservice Extraction)
   shopilot-backend:
     build:
