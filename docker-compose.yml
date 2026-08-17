@@ -14,7 +14,7 @@ services:
       retries: 5
     restart: always
 
-  # API Gateway Service (Port 5000)
+  # API Gateway Service (Central Entry Point Port 5000)
   api-gateway:
     build:
       context: ./services/gateway
@@ -29,12 +29,12 @@ services:
       - CART_SERVICE_URL=http://cart-service:5003
       - WISHLIST_SERVICE_URL=http://cart-service:5003
       - ORDER_SERVICE_URL=http://order-service:5004
-      - AI_SOCKET_SERVICE_URL=http://shopilot-backend:5001
+      - AI_SOCKET_SERVICE_URL=http://ai-service:5005
     depends_on:
       - auth-service
       - cart-service
       - order-service
-      - shopilot-backend
+      - ai-service
     restart: always
 
   # Standalone Auth Microservice (Port 5001)
@@ -89,23 +89,19 @@ services:
         condition: service_healthy
     restart: always
 
-  # Base ShoPilot Core Service (Fallback for Sockets before final extraction)
-  shopilot-backend:
+  # Standalone AI & WebSockets Microservice (Port 5005)
+  ai-service:
     build:
-      context: .
+      context: ./services/ai-service
       dockerfile: Dockerfile
-    container_name: shopilot-backend
+    container_name: shopilot-ai-service
     ports:
-      - "5002:5001"
+      - "5005:5005"
     environment:
-      - PORT=5001
+      - PORT=5005
       - CORS_ORIGIN=http://localhost:3000
-      - DATABASE_URL=file:./dev.db
       - JWT_ACCESS_SECRET=shopilot_super_secret_access_token_key_2026
-      - JWT_REFRESH_SECRET=shopilot_super_secret_refresh_token_key_2026
       - REDIS_URL=redis://redis:6379
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
       - NVIDIA_NIM_API_KEY=39ca959c-edb6-4698-b481-2dac15fb9819
       - NVIDIA_NIM_BASE_URL=https://integrate.api.nvidia.com/v1
     depends_on:
