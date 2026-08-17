@@ -16,8 +16,8 @@ app.use(cors({
 
 // Microservices Target URLs (Environment configurable or fallback defaults)
 const AUTH_SERVICE_URL = process.env.AUTH_SERVICE_URL || 'http://localhost:5001';
-const CART_SERVICE_URL = process.env.CART_SERVICE_URL || 'http://localhost:5001';
-const WISHLIST_SERVICE_URL = process.env.WISHLIST_SERVICE_URL || 'http://localhost:5001';
+const CART_SERVICE_URL = process.env.CART_SERVICE_URL || 'http://localhost:5003';
+const WISHLIST_SERVICE_URL = process.env.WISHLIST_SERVICE_URL || 'http://localhost:5003';
 const ORDER_SERVICE_URL = process.env.ORDER_SERVICE_URL || 'http://localhost:5001';
 const AI_SOCKET_SERVICE_URL = process.env.AI_SOCKET_SERVICE_URL || 'http://localhost:5001';
 
@@ -42,7 +42,7 @@ app.get('/health', (req: Request, res: Response) => {
   res.json({ status: 'ok', service: 'ShoPilot API Gateway', timestamp: new Date() });
 });
 
-// Proxy Route 1: Auth Microservice
+// Proxy Route 1: Auth Microservice (Port 5001)
 app.use(
   '/auth',
   createProxyMiddleware({
@@ -51,7 +51,7 @@ app.use(
   })
 );
 
-// Proxy Route 2: Cart Microservice
+// Proxy Route 2: Cart Microservice (Port 5003)
 app.use(
   '/cart',
   createProxyMiddleware({
@@ -60,7 +60,7 @@ app.use(
   })
 );
 
-// Proxy Route 3: Wishlist Microservice
+// Proxy Route 3: Wishlist Microservice (Port 5003)
 app.use(
   '/wishlist',
   createProxyMiddleware({
@@ -84,7 +84,7 @@ app.use(
   createProxyMiddleware({
     target: AI_SOCKET_SERVICE_URL,
     changeOrigin: true,
-    ws: true, // Enable WebSocket proxying
+    ws: true,
   })
 );
 

@@ -26,12 +26,13 @@ services:
       - PORT=5000
       - CORS_ORIGIN=http://localhost:3000
       - AUTH_SERVICE_URL=http://auth-service:5001
-      - CART_SERVICE_URL=http://shopilot-backend:5001
-      - WISHLIST_SERVICE_URL=http://shopilot-backend:5001
+      - CART_SERVICE_URL=http://cart-service:5003
+      - WISHLIST_SERVICE_URL=http://cart-service:5003
       - ORDER_SERVICE_URL=http://shopilot-backend:5001
       - AI_SOCKET_SERVICE_URL=http://shopilot-backend:5001
     depends_on:
       - auth-service
+      - cart-service
       - shopilot-backend
     restart: always
 
@@ -51,7 +52,22 @@ services:
       - JWT_REFRESH_SECRET=shopilot_super_secret_refresh_token_key_2026
     restart: always
 
-  # Base ShoPilot Core Service (Fallback for Cart, Order, Sockets before extraction)
+  # Standalone Cart & Wishlist Microservice (Port 5003)
+  cart-service:
+    build:
+      context: ./services/cart-service
+      dockerfile: Dockerfile
+    container_name: shopilot-cart-service
+    ports:
+      - "5003:5003"
+    environment:
+      - PORT=5003
+      - CORS_ORIGIN=http://localhost:3000
+      - DATABASE_URL=file:./cart.db
+      - JWT_ACCESS_SECRET=shopilot_super_secret_access_token_key_2026
+    restart: always
+
+  # Base ShoPilot Core Service (Fallback for Order and Sockets before extraction)
   shopilot-backend:
     build:
       context: .
