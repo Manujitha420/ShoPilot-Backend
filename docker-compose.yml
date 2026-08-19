@@ -1,30 +1,38 @@
+# ShoPilot Microservice Orchestration Setup (Docker Compose)
+# This file manages the deployment, networking, environment variables, health checks,
+# and startup dependencies for all microservices in the ShoPilot ecosystem.
 version: '3.8'
 
 services:
-  # Redis Container for BullMQ Task Queue & Pub/Sub
+  # Service 1: Redis Container
+  # Used by: Order Microservice (BullMQ task queue) & AI Microservice (WebSockets/PubSub)
+  # Purpose: In-memory cache, message broker, and asynchronous job manager.
   redis:
     image: redis:7-alpine
     container_name: shopilot-redis
     ports:
-      - "6379:6379"
+      - "6379:6379" # Exposes Redis port for local debugging and internal service communication
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: [ "CMD", "redis-cli", "ping" ] # Verifies Redis is responsive before dependent services start
       interval: 5s
       timeout: 3s
       retries: 5
-    restart: always
+    restart: always # Ensures continuous availability by auto-restarting on failure
 
-  # API Gateway Service (Central Entry Point Port 5000)
+  # Service 2: Central API Gateway (Port 5000)
+  # Purpose: Main entry point for clients (Frontend/Mobile). Proxies requests
+  # to individual downstream microservices based on path prefixes (/auth, /cart, etc.).
   api-gateway:
     build:
       context: ./services/gateway
       dockerfile: Dockerfile
     container_name: shopilot-api-gateway
     ports:
-      - "5000:5000"
+      - "5000:5000" # Central public API gateway port
     environment:
       - PORT=5000
       - CORS_ORIGIN=http://localhost:3000
+      # Internal Docker DNS service routes:
       - AUTH_SERVICE_URL=http://auth-service:5001
       - CART_SERVICE_URL=http://cart-service:5003
       - WISHLIST_SERVICE_URL=http://cart-service:5003
@@ -37,7 +45,8 @@ services:
       - ai-service
     restart: always
 
-  # Standalone Auth Microservice (Port 5001)
+  # Service 3: Auth Microservice (Port 5001)
+  # Purpose: Handles User Registration, Authentication, JWT Token Generation/Refresh.
   auth-service:
     build:
       context: ./services/auth-service
@@ -48,12 +57,13 @@ services:
     environment:
       - PORT=5001
       - CORS_ORIGIN=http://localhost:3000
-      - DATABASE_URL=file:./auth.db
+      - DATABASE_URL=file:./auth.db # Isolated database for authentication data
       - JWT_ACCESS_SECRET=shopilot_super_secret_access_token_key_2026
       - JWT_REFRESH_SECRET=shopilot_super_secret_refresh_token_key_2026
     restart: always
 
-  # Standalone Cart & Wishlist Microservice (Port 5003)
+  # Service 4: Cart & Wishlist Microservice (Port 5003)
+  # Purpose: Manages user shopping carts, items, and wishlists.
   cart-service:
     build:
       context: ./services/cart-service
@@ -64,11 +74,12 @@ services:
     environment:
       - PORT=5003
       - CORS_ORIGIN=http://localhost:3000
-      - DATABASE_URL=file:./cart.db
+      - DATABASE_URL=file:./cart.db # Isolated database for cart and wishlist data
       - JWT_ACCESS_SECRET=shopilot_super_secret_access_token_key_2026
     restart: always
 
-  # Standalone Order & Worker Microservice (Port 5004)
+  # Service 5: Order & Background Worker Microservice (Port 5004)
+  # Purpose: Manages checkout, order processing, and asynchronous background tasks via BullMQ.
   order-service:
     build:
       context: ./services/order-service
@@ -79,17 +90,18 @@ services:
     environment:
       - PORT=5004
       - CORS_ORIGIN=http://localhost:3000
-      - DATABASE_URL=file:./order.db
+      - DATABASE_URL=file:./order.db # Isolated database for orders
       - JWT_ACCESS_SECRET=shopilot_super_secret_access_token_key_2026
       - REDIS_URL=redis://redis:6379
       - REDIS_HOST=redis
       - REDIS_PORT=6379
     depends_on:
       redis:
-        condition: service_healthy
+        condition: service_healthy # Ensures Redis is ready before starting order workers
     restart: always
 
-  # Standalone AI & WebSockets Microservice (Port 5005)
+  # Service 6: AI & Real-Time WebSockets Microservice (Port 5005)
+  # Purpose: Integrates with LLMs (NVIDIA NIM) and provides real-time streaming over WebSockets.
   ai-service:
     build:
       context: ./services/ai-service
@@ -106,8 +118,11 @@ services:
       - NVIDIA_NIM_BASE_URL=https://integrate.api.nvidia.com/v1
     depends_on:
       redis:
-        condition: service_healthy
+        condition: service_healthy # Ensures Redis is ready for Socket.io adapter / queues
     restart: always
 
+# Persistent Storage Volumes
 volumes:
   redis_data:
+    # Persists Redis data across container restarts
+
