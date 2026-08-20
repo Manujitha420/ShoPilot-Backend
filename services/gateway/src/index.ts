@@ -1,9 +1,6 @@
-// ==============================================================================
 // ShoPilot API Gateway Entry Point
-// ------------------------------------------------------------------------------
 // Purpose: Serves as the single public-facing entry point (Reverse Proxy) for all
 // ShoPilot microservices. Routes incoming requests to appropriate downstream services.
-// ==============================================================================
 import express, { Request, Response } from 'express';
 import cors from 'cors';
 import dotenv from 'dotenv';
@@ -20,20 +17,16 @@ app.use(cors({
   credentials: true,
 }));
 
-// ------------------------------------------------------------------------------
 // Downstream Microservice Target URLs
 // Configured via environment variables (Docker service names or localhost fallbacks)
-// ------------------------------------------------------------------------------
 const AUTH_SERVICE_URL = process.env.AUTH_SERVICE_URL || 'http://localhost:5001';
 const CART_SERVICE_URL = process.env.CART_SERVICE_URL || 'http://localhost:5003';
 const WISHLIST_SERVICE_URL = process.env.WISHLIST_SERVICE_URL || 'http://localhost:5003';
 const ORDER_SERVICE_URL = process.env.ORDER_SERVICE_URL || 'http://localhost:5004';
 const AI_SOCKET_SERVICE_URL = process.env.AI_SOCKET_SERVICE_URL || 'http://localhost:5005';
 
-// ------------------------------------------------------------------------------
 // Gateway Root Route & Health Check Endpoints
 // Used by load balancers / orchestrators to verify Gateway availability
-// ------------------------------------------------------------------------------
 app.get('/', (req: Request, res: Response) => {
   res.json({
     status: 'ok',
@@ -54,10 +47,8 @@ app.get('/health', (req: Request, res: Response) => {
   res.json({ status: 'ok', service: 'ShoPilot API Gateway', timestamp: new Date() });
 });
 
-// ------------------------------------------------------------------------------
 // Microservice Proxy Routes
 // Uses `http-proxy-middleware` to transparently route incoming HTTP/WS traffic.
-// ------------------------------------------------------------------------------
 
 // Proxy Route 1: Auth Microservice (User Registration, Login, Token Management)
 app.use(
@@ -105,9 +96,7 @@ app.use(
   })
 );
 
-// ------------------------------------------------------------------------------
 // Start HTTP Listener
-// ------------------------------------------------------------------------------
 app.listen(PORT, () => {
   console.log(`=======================================================`);
   console.log(`🌐 ShoPilot API Gateway running on http://localhost:${PORT}`);
