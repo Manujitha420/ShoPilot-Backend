@@ -1,0 +1,128 @@
+# ShoPilot Microservice Orchestration Setup (Docker Compose)
+# This file manages the deployment, networking, environment variables, health checks,
+# and startup dependencies for all microservices in the ShoPilot ecosystem.
+version: '3.8'
+
+services:
+  # Service 1: Redis Container
+  # Used by: Order Microservice (BullMQ task queue) & AI Microservice (WebSockets/PubSub)
+  # Purpose: In-memory cache, message broker, and asynchronous job manager.
+  redis:
+    image: redis:7-alpine
+    container_name: shopilot-redis
+    ports:
+      - "6379:6379" # Exposes Redis port for local debugging and internal service communication
+    healthcheck:
+      test: [ "CMD", "redis-cli", "ping" ] # Verifies Redis is responsive before dependent services start
+      interval: 5s
+      timeout: 3s
+      retries: 5
+    restart: always # Ensures continuous availability by auto-restarting on failure
+
+  # Service 2: Central API Gateway (Port 5000)
+  # Purpose: Main entry point for clients (Frontend/Mobile). Proxies requests
+  # to individual downstream microservices based on path prefixes (/auth, /cart, etc.).
+  api-gateway:
+    build:
+      context: ./services/gateway
+      dockerfile: Dockerfile
+    container_name: shopilot-api-gateway
+    ports:
+      - "5000:5000" # Central public API gateway port
+    environment:
+      - PORT=5000
+      - CORS_ORIGIN=http://localhost:3000
+      # Internal Docker DNS service routes:
+      - AUTH_SERVICE_URL=http://auth-service:5001
+      - CART_SERVICE_URL=http://cart-service:5003
+      - WISHLIST_SERVICE_URL=http://cart-service:5003
+      - ORDER_SERVICE_URL=http://order-service:5004
+      - AI_SOCKET_SERVICE_URL=http://ai-service:5005
+    depends_on:
+      - auth-service
+      - cart-service
+      - order-service
+      - ai-service
+    restart: always
+
+  # Service 3: Auth Microservice (Port 5001)
+  # Purpose: Handles User Registration, Authentication, JWT Token Generation/Refresh.
+  auth-service:
+    build:
+      context: ./services/auth-service
+      dockerfile: Dockerfile
+    container_name: shopilot-auth-service
+    ports:
+      - "5001:5001"
+    environment:
+      - PORT=5001
+      - CORS_ORIGIN=http://localhost:3000
+      - DATABASE_URL=file:./auth.db # Isolated database for authentication data
+      - JWT_ACCESS_SECRET=shopilot_super_secret_access_token_key_2026
+      - JWT_REFRESH_SECRET=shopilot_super_secret_refresh_token_key_2026
+    restart: always
+
+  # Service 4: Cart & Wishlist Microservice (Port 5003)
+  # Purpose: Manages user shopping carts, items, and wishlists.
+  cart-service:
+    build:
+      context: ./services/cart-service
+      dockerfile: Dockerfile
+    container_name: shopilot-cart-service
+    ports:
+      - "5003:5003"
+    environment:
+      - PORT=5003
+      - CORS_ORIGIN=http://localhost:3000
+      - DATABASE_URL=file:./cart.db # Isolated database for cart and wishlist data
+      - JWT_ACCESS_SECRET=shopilot_super_secret_access_token_key_2026
+    restart: always
+
+  # Service 5: Order & Background Worker Microservice (Port 5004)
+  # Purpose: Manages checkout, order processing, and asynchronous background tasks via BullMQ.
+  order-service:
+    build:
+      context: ./services/order-service
+      dockerfile: Dockerfile
+    container_name: shopilot-order-service
+    ports:
+      - "5004:5004"
+    environment:
+      - PORT=5004
+      - CORS_ORIGIN=http://localhost:3000
+      - DATABASE_URL=file:./order.db # Isolated database for orders
+      - JWT_ACCESS_SECRET=shopilot_super_secret_access_token_key_2026
+      - REDIS_URL=redis://redis:6379
+      - REDIS_HOST=redis
+      - REDIS_PORT=6379
+    depends_on:
+      redis:
+        condition: service_healthy # Ensures Redis is ready before starting order workers
+    restart: always
+
+  # Service 6: AI & Real-Time WebSockets Microservice (Port 5005)
+  # Purpose: Integrates with LLMs (NVIDIA NIM) and provides real-time streaming over WebSockets.
+  ai-service:
+    build:
+      context: ./services/ai-service
+      dockerfile: Dockerfile
+    container_name: shopilot-ai-service
+    ports:
+      - "5005:5005"
+    environment:
+      - PORT=5005
+      - CORS_ORIGIN=http://localhost:3000
+      - JWT_ACCESS_SECRET=shopilot_super_secret_access_token_key_2026
+      - REDIS_URL=redis://redis:6379
+      - NVIDIA_NIM_API_KEY=39ca959c-edb6-4698-b481-2dac15fb9819
+      - NVIDIA_NIM_BASE_URL=https://integrate.api.nvidia.com/v1
+    depends_on:
+      redis:
+        condition: service_healthy # Ensures Redis is ready for Socket.io adapter / queues
+    restart: always
+
+# Persistent Storage Volumes
+volumes:
+  redis_data:
+    # Persists Redis data across container restarts
+
